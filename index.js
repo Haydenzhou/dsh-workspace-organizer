@@ -77,11 +77,28 @@ function isChildPath(parent, child) {
   return child.startsWith(root) && child.length > root.length
 }
 
+/** Compare two directory paths independent of slash style. */
+function samePath(a, b) {
+  return typeof a === 'string' && typeof b === 'string'
+    && a.replace(/[\\/]+$/, '').replace(/\\/g, '/') === b.replace(/[\\/]+$/, '').replace(/\\/g, '/')
+}
+
+/** Resolve a Workspace's main directory from its default environment. */
+function workspacePath(ctx, workspace) {
+  const direct = workspace?.path
+  if (typeof direct === 'string' && direct) return direct
+  const envId = workspace?.defaultEnvironmentId
+  if (envId && ctx.workspaceRegistry?.environments?.mainDirectory) {
+    return ctx.workspaceRegistry.environments.mainDirectory(envId)
+  }
+  return undefined
+}
+
 /** Project one live registry Workspace into the plain value shape. */
-function view(workspace) {
+function view(ctx, workspace) {
   return {
     workspaceId: workspace.id,
-    path: workspace.path,
+    path: workspacePath(ctx, workspace),
     title: workspace.title,
     sessionIds: [...workspace.sessionIds],
     createdAt: workspace.createdAt,
@@ -111,17 +128,17 @@ export function apply(ctx) {
   const resolveMergeTarget = async (workspace, childPath, childTitle) => {
     if (childPath === undefined) return { workspace, beforeSessionId: undefined }
     const canonical = await resolveDirectory(childPath)
-    if (!isChildPath(workspace.path, canonical)) {
+    if (!isChildPath(workspacePath(ctx, workspace), canonical)) {
       throw new Error('child directory must be inside the destination workspace')
     }
     const existing = await ctx.workspaceRegistry.resolveByPath(canonical)
     if (existing !== undefined) {
-      const current = view(existing)
+      const current = view(ctx, existing)
       return { workspace: existing, beforeSessionId: current.sessionIds[0] }
     }
     await ctx.workspaceRegistry.create(canonical, childTitle)
     const created = await ctx.workspaceRegistry.resolveByPath(canonical)
-    const current = view(created)
+    const current = view(ctx, created)
     return { workspace: created, beforeSessionId: current.sessionIds[0] }
   }
 
@@ -140,8 +157,8 @@ export function apply(ctx) {
         const header = await readHeader(sessionId)
         if (header.cwd === undefined) throw new Error('cannot move session: its header carries no cwd')
         const cwd = await resolveDirectory(header.cwd)
-        if (target.path !== cwd) {
-          throw new Error(`cannot move session into workspace '${target.path}': its cwd resolves to '${cwd}'`)
+        if (!samePath(workspacePath(ctx, target), cwd)) {
+          throw new Error(`cannot move session into workspace '${workspacePath(ctx, target)}': its cwd resolves to '${cwd}'`)
         }
         const beforeId = request.beforeSessionId
         if (beforeId !== undefined && beforeId !== sessionId && !target.sessionIds.includes(beforeId)) {
@@ -149,7 +166,7 @@ export function apply(ctx) {
         }
         if (source.id === target.id) {
           await target.insertSessionBefore(sessionId, beforeId)
-          return { workspace: view(target) }
+          return { workspace: view(ctx, target) }
         }
         await source.detachSession(sessionId)
         try {
@@ -159,7 +176,7 @@ export function apply(ctx) {
           await source.attachSession(sessionId)
           throw error
         }
-        return { workspace: view(target) }
+        return { workspace: view(ctx, target) }
       })
     },
 
@@ -183,7 +200,7 @@ export function apply(ctx) {
           const header = await readHeader(sessionId)
           if (header.cwd === undefined) continue
           const cwd = await resolveDirectory(header.cwd)
-          if (cwd !== resolved.workspace.path) continue
+          if (!samePath(cwd, workspacePath(ctx, resolved.workspace))) continue
           await source.detachSession(sessionId)
           await resolved.workspace.attachSession(sessionId)
           await resolved.workspace.insertSessionBefore(sessionId, anchor)
@@ -191,7 +208,7 @@ export function apply(ctx) {
         }
         const remaining = source.sessionIds.length
         await registry.delete(source.id)
-        return { workspace: view(resolved.workspace), remainingSessions: remaining }
+        return { workspace: view(ctx, resolved.workspace), remainingSessions: remaining }
       })
     },
 
@@ -222,9 +239,9 @@ export function apply(ctx) {
         if (source === undefined || target === undefined) throw new Error('workspace not found')
         if (source.id === target.id) throw new Error('cannot move a workspace into itself')
         const canonical = request.childPath === undefined
-          ? target.path
+          ? workspacePath(ctx, target)
           : await resolveDirectory(request.childPath)
-        if (!isChildPath(target.path, canonical)) {
+        if (!isChildPath(workspacePath(ctx, target), canonical)) {
           throw new Error('child directory must be inside the destination workspace')
         }
         const existing = await registry.resolveByPath(canonical)
@@ -241,11 +258,11 @@ export function apply(ctx) {
           const header = await readHeader(sessionId)
           if (header.cwd === undefined) continue
           const cwd = await resolveDirectory(header.cwd)
-          if (cwd !== child.path) continue
+          if (!samePath(cwd, workspacePath(ctx, child))) continue
           await source.detachSession(sessionId)
           await child.attachSession(sessionId)
         }
-        return { workspace: view(child), childWorkspaceId: child.id }
+        return { workspace: view(ctx, child), childWorkspaceId: child.id }
       })
     },
   }
