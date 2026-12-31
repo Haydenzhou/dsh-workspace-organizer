@@ -106,7 +106,7 @@ function view(ctx, workspace) {
   }
 }
 
-export const inject = ['workspaceRegistry', 'webServer']
+export const inject = ['workspaceRegistry', 'sessionPersistence', 'webServer']
 
 export function apply(ctx) {
   const tail = { current: Promise.resolve() }
@@ -117,9 +117,11 @@ export function apply(ctx) {
   }
 
   const readHeader = async (sessionId) => {
-    const live = ctx.get('sessions')?.get(sessionId)
+    const live = ctx.get('sessions')?.get?.(sessionId)
     if (live !== undefined) return live.header
-    const headers = await ctx.sessionPersistence.list()
+    const persistence = ctx.get('sessionPersistence')
+    if (!persistence) throw new Error('sessionPersistence service is unavailable')
+    const headers = await persistence.list()
     const found = headers.find(snapshot => snapshot.header.id === sessionId)
     if (found === undefined) throw new Error(`session '${sessionId}' not found`)
     return found.header
