@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Workspace manager",
+    "description": "Click Workspace manager in the sidebar to open a dedicated page for drag-organizing workspaces and conversations: move a conversation across workspaces, reorder, merge workspaces, nest into a child workspace, delete workspaces and single conversations.",
+    "detail": "docs/DETAIL.en.md"
+  }
+}
