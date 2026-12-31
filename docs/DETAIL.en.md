@@ -18,8 +18,14 @@ Click **Workspace manager** in the sidebar to open a dedicated organizer page an
 3. Drag entries to reorder or move; drop onto the target to apply.
 4. Pay attention to delete confirmations: deleting a conversation is permanent.
 
+## Install
+
+```sh
+dsh plugin --profile web add github:Haydenzhou/dsh-workspace-organizer
+```
+
 ## Notes
 
-- Requires DSH `0.4.0-rc.1` or later.
+- Compatible with DSH `0.4.0-rc.1` or later (`engines.dsh: ^0.4.0-rc.1`).
 - A conversation can only move between workspaces with the same directory (cwd); DSH rejects mismatches and the page shows the reason.
 - Deleting a conversation also removes its subagent/side-conversation descendants. Confirm before deleting.

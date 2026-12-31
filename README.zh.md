@@ -2,6 +2,20 @@
 
 DSH 插件：在侧边栏新增「工作区管理」入口，点击后打开独立页面，通过拖拽整理工作区与对话。
 
+## 安装
+
+```sh
+dsh plugin --profile web add github:Haydenzhou/dsh-workspace-organizer
+```
+
+指定版本安装：
+
+```sh
+dsh plugin --profile web add github:Haydenzhou/dsh-workspace-organizer#v1.2.0
+```
+
+兼容版本：DSH `0.4.0-rc.1` 及以上（`engines.dsh: ^0.4.0-rc.1`）。
+
 ## 功能
 
 - **跨工作区移动对话**：把一条对话拖到另一个工作区。
@@ -10,10 +24,6 @@ DSH 插件：在侧边栏新增「工作区管理」入口，点击后打开独�
 - **移入子工作区**：把工作区拖到目标工作区标题上，登记为目标工作区下的子工作区。
 - **删除工作区**：只删除工作区登记，文件与对话保留。
 - **删除单条对话**：确认后永久删除该对话及其子对话，无法恢复。
-
-## 安装
-
-插件目录作为本地 bundle 安装到 DSH profile（`plugin_manager install_bundle`，或复制到 profile 的 `node_modules` 并加入 profile 的 `dsh.profile.bundles`）。依赖 DSH `0.4.0-rc.1` 及以上。
 
 ## 结构
 

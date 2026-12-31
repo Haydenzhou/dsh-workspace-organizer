@@ -3,6 +3,16 @@
   "version": "1.2.0",
   "type": "module",
   "license": "MIT",
+  "author": "Haydenzhou",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Haydenzhou/dsh-workspace-organizer.git"
+  },
+  "homepage": "https://github.com/Haydenzhou/dsh-workspace-organizer#readme",
+  "bugs": {
+    "url": "https://github.com/Haydenzhou/dsh-workspace-organizer/issues"
+  },
+  "keywords": ["dsh-plugin", "deepseek-harness", "workspace", "organizer"],
   "description": "Workspace manager: a dedicated page reached from the sidebar entry, for drag-organizing workspaces and conversations.",
   "engines": {
     "dsh": "^0.4.0-rc.1"
