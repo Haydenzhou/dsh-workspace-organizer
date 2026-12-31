@@ -77,12 +77,6 @@ function isChildPath(parent, child) {
   return child.startsWith(root) && child.length > root.length
 }
 
-/** Compare two directory paths independent of slash style. */
-function samePath(a, b) {
-  return typeof a === 'string' && typeof b === 'string'
-    && a.replace(/[\\/]+$/, '').replace(/\\/g, '/') === b.replace(/[\\/]+$/, '').replace(/\\/g, '/')
-}
-
 /** Resolve a Workspace's main directory from its default environment. */
 function workspacePath(ctx, workspace) {
   const direct = workspace?.path
@@ -106,7 +100,7 @@ function view(ctx, workspace) {
   }
 }
 
-export const inject = ['workspaceRegistry', 'sessionPersistence', 'webServer']
+export const inject = ['workspaceRegistry', 'webServer']
 
 export function apply(ctx) {
   const tail = { current: Promise.resolve() }
@@ -114,17 +108,6 @@ export function apply(ctx) {
     const result = tail.current.then(operation)
     tail.current = result.then(() => undefined, () => undefined)
     return result
-  }
-
-  const readHeader = async (sessionId) => {
-    const live = ctx.get('sessions')?.get?.(sessionId)
-    if (live !== undefined) return live.header
-    const persistence = ctx.get('sessionPersistence')
-    if (!persistence) throw new Error('sessionPersistence service is unavailable')
-    const headers = await persistence.list()
-    const found = headers.find(snapshot => snapshot.header.id === sessionId)
-    if (found === undefined) throw new Error(`session '${sessionId}' not found`)
-    return found.header
   }
 
   const resolveMergeTarget = async (workspace, childPath, childTitle) => {
@@ -155,12 +138,6 @@ export function apply(ctx) {
         if (source === undefined || target === undefined) throw new Error('workspace not found')
         if (!source.sessionIds.includes(sessionId)) {
           throw new Error('session is not accounted by its source workspace')
-        }
-        const header = await readHeader(sessionId)
-        if (header.cwd === undefined) throw new Error('cannot move session: its header carries no cwd')
-        const cwd = await resolveDirectory(header.cwd)
-        if (!samePath(workspacePath(ctx, target), cwd)) {
-          throw new Error(`cannot move session into workspace '${workspacePath(ctx, target)}': its cwd resolves to '${cwd}'`)
         }
         const beforeId = request.beforeSessionId
         if (beforeId !== undefined && beforeId !== sessionId && !target.sessionIds.includes(beforeId)) {
@@ -196,13 +173,7 @@ export function apply(ctx) {
         if (source.id === target.id) throw new Error('cannot merge a workspace into itself')
         const resolved = await resolveMergeTarget(target, request.childPath, request.title)
         let anchor = resolved.beforeSessionId
-        const entries = source.getSessionHeaders()
-        for (let index = entries.length - 1; index >= 0; index--) {
-          const sessionId = entries[index].id
-          const header = await readHeader(sessionId)
-          if (header.cwd === undefined) continue
-          const cwd = await resolveDirectory(header.cwd)
-          if (!samePath(cwd, workspacePath(ctx, resolved.workspace))) continue
+        for (const sessionId of source.sessionIds) {
           await source.detachSession(sessionId)
           await resolved.workspace.attachSession(sessionId)
           await resolved.workspace.insertSessionBefore(sessionId, anchor)
@@ -257,10 +228,6 @@ export function apply(ctx) {
         if (existing === undefined) await registry.create(canonical, request.title)
         const child = await registry.resolveByPath(canonical)
         for (const sessionId of source.sessionIds) {
-          const header = await readHeader(sessionId)
-          if (header.cwd === undefined) continue
-          const cwd = await resolveDirectory(header.cwd)
-          if (!samePath(cwd, workspacePath(ctx, child))) continue
           await source.detachSession(sessionId)
           await child.attachSession(sessionId)
         }
